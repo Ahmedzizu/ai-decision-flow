@@ -1,36 +1,56 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+AI Decision Flow
+A visual AI workflow builder. Each node is an AI decision step that answers YES or NO, and execution branches through the graph accordingly.
 
-## Getting Started
+Frontend: Next.js + React Flow (@xyflow/react) + shadcn/ui
 
-First, run the development server:
+Execution engine: Inngest (durable steps, one step per node)
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+AI: OpenAI SDK (constrained to return only YES or NO)
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+How it works
+Draw a flowchart of decision nodes on the React Flow canvas.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+Each node has a prompt (a question) and two outgoing paths: YES and NO.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+On run, the graph is sent to an Inngest function.
 
-## Learn More
+Each node executes as an Inngest step.run(): the prompt goes to the LLM, which must reply YES or NO.
 
-To learn more about Next.js, take a look at the following resources:
+Execution follows the matching edge to the next node until it reaches the end of a branch.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Example: "Is this a support request?" → YES goes to the Support node, NO goes to the Sales node.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+Setup
+bash
+npm install
+cp .env.example .env.local   # add your OPENAI_API_KEY
+Run (two terminals)
+bash
+npm run dev      # Next.js on http://localhost:3000
+inngest dev      # Inngest Dev Server on http://localhost:8288
+Test the Inngest pipeline
+Open http://localhost:8288, go to the Functions tab, select hello-world, and send a test event:
 
-## Deploy on Vercel
+json
+{
+  "name": "test/hello.world",
+  "data": { "name": "FlyRank" }
+}
+Project structure
+text
+src/
+  app/
+    page.tsx              # React Flow canvas (editor)
+    api/inngest/route.ts  # Inngest serve endpoint
+  inngest/
+    client.ts             # Inngest client
+    functions.ts          # Inngest functions
+  components/             # shadcn/ui components
+Roadmap
+Phase 1 — Setup
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+Phase 2 — Visual flow editor (add/connect/edit nodes, YES/NO edges)
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Phase 3 — AI execution through Inngest (YES/NO branching)
+
+Phase 4 — Polish (logs, save/load, JSON export, execution state)
