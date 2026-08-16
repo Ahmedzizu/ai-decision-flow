@@ -9,9 +9,11 @@ import {
   type EdgeChange,
   type Connection,
 } from "@xyflow/react";
+import type { RunRecord, RunStep } from "@/lib/runs";
 
 export type DecisionNodeData = { prompt: string };
 export type FlowNode = Node<DecisionNodeData, "decision">;
+export type RunStatus = "idle" | "running" | "completed" | "failed";
 
 const YES_COLOR = "#16a34a";
 const NO_COLOR = "#dc2626";
@@ -72,16 +74,29 @@ const initialEdges: Edge[] = [
 type FlowState = {
   nodes: FlowNode[];
   edges: Edge[];
+  runStatus: RunStatus;
+  runSteps: RunStep[];
+  runError: string | null;
+  activeNodeId: string | null;
   onNodesChange: (changes: NodeChange<FlowNode>[]) => void;
   onEdgesChange: (changes: EdgeChange<Edge>[]) => void;
   onConnect: (connection: Connection) => void;
   addNode: () => void;
   updateNodePrompt: (id: string, prompt: string) => void;
+  beginRun: () => void;
+  setRunState: (run: RunRecord) => void;
+  failRun: (message: string) => void;
+  resetRun: () => void;
+  setGraph: (nodes: FlowNode[], edges: Edge[]) => void;
 };
 
 export const useFlowStore = create<FlowState>((set) => ({
   nodes: initialNodes,
   edges: initialEdges,
+  runStatus: "idle",
+  runSteps: [],
+  runError: null,
+  activeNodeId: null,
 
   onNodesChange: (changes) =>
     set((state) => ({ nodes: applyNodeChanges(changes, state.nodes) })),
@@ -94,7 +109,6 @@ export const useFlowStore = create<FlowState>((set) => ({
       if (!connection.target || connection.source === connection.target) {
         return state;
       }
-      // Each YES/NO handle gets exactly one outgoing edge: replace the old one
       const kept = state.edges.filter(
         (e) =>
           !(
@@ -127,4 +141,50 @@ export const useFlowStore = create<FlowState>((set) => ({
         n.id === id ? { ...n, data: { ...n.data, prompt } } : n
       ),
     })),
+
+  beginRun: () =>
+    set({ runStatus: "running", runSteps: [], runError: null, activeNodeId: null }),
+
+  setRunState: (run) =>
+    set((state) => {
+      let activeNodeId: string | null = null;
+
+      if (run.status === "running") {
+        if (run.steps.length === 0) {
+          const hasIncoming = new Set(state.edges.map((e) => e.target));
+          activeNodeId =
+            state.nodes.find((n) => !hasIncoming.has(n.id))?.id ?? null;
+        } else {
+          const last = run.steps[run.steps.length - 1];
+          const nextEdge = state.edges.find(
+            (e) =>
+              e.source === last.nodeId &&
+              e.sourceHandle === last.answer.toLowerCase()
+          );
+          activeNodeId = nextEdge?.target ?? null;
+        }
+      }
+
+      return {
+        runStatus: run.status,
+        runSteps: run.steps,
+        runError: run.error ?? null,
+        activeNodeId,
+      };
+    }),
+
+  failRun: (message) => set({ runStatus: "failed", runError: message }),
+
+  resetRun: () =>
+    set({ runStatus: "idle", runSteps: [], runError: null, activeNodeId: null }),
+
+  setGraph: (nodes, edges) =>
+    set({
+      nodes,
+      edges,
+      runStatus: "idle",
+      runSteps: [],
+      runError: null,
+      activeNodeId: null,
+    }),
 }));

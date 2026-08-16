@@ -7,12 +7,22 @@ type DecisionFlowNode = Node<DecisionNodeData, "decision">;
 
 export function DecisionNode({ id, data, selected }: NodeProps<DecisionFlowNode>) {
   const updateNodePrompt = useFlowStore((s) => s.updateNodePrompt);
+  const step = useFlowStore((s) => s.runSteps.find((st) => st.nodeId === id));
+  const isActive = useFlowStore((s) => s.activeNodeId === id);
+
+  const stateStyles = isActive
+    ? "border-blue-500 shadow-lg shadow-blue-200 animate-pulse"
+    : step
+      ? step.answer === "YES"
+        ? "border-green-500 shadow-md shadow-green-100"
+        : "border-red-500 shadow-md shadow-red-100"
+      : selected
+        ? "border-blue-400"
+        : "border-slate-300";
 
   return (
     <div
-      className={`w-64 rounded-lg border-2 bg-white shadow-sm transition-colors ${
-        selected ? "border-blue-500" : "border-slate-300"
-      }`}
+      className={`w-64 rounded-lg border-2 bg-white shadow-sm transition-colors ${stateStyles}`}
     >
       <Handle
         type="target"
@@ -20,8 +30,22 @@ export function DecisionNode({ id, data, selected }: NodeProps<DecisionFlowNode>
         className="!h-3 !w-3 !bg-slate-400"
       />
 
-      <div className="rounded-t-md border-b bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-600">
-        🤖 AI Decision
+      <div className="flex items-center justify-between rounded-t-md border-b bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-600">
+        <span>🤖 AI Decision</span>
+        {isActive && (
+          <span className="text-[10px] font-bold text-blue-500">
+            ● running
+          </span>
+        )}
+        {!isActive && step && (
+          <span
+            className={`rounded px-1.5 py-0.5 text-[10px] font-bold text-white ${
+              step.answer === "YES" ? "bg-green-600" : "bg-red-600"
+            }`}
+          >
+            {step.answer}
+          </span>
+        )}
       </div>
 
       <textarea
